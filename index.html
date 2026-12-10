@@ -1,1 +1,313 @@
 
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mind Master Game</title>
+<style>
+*{box-sizing:border-box}
+body{
+ margin:0;
+ font-family:Arial,sans-serif;
+ background:radial-gradient(circle at top,#25245a,#080914 70%);
+ color:white;text-align:center;padding:15px;
+}
+h1{color:#00eaff;text-shadow:0 0 15px #00eaff}
+.panel{
+ background:#171a30;border:1px solid #484b85;
+ border-radius:18px;padding:15px;margin:12px auto;
+ max-width:650px;box-shadow:0 0 15px #111;
+}
+.players{display:flex;gap:10px;max-width:650px;margin:auto}
+.player{flex:1;min-width:0}
+.p1{border-color:#00d9ff}
+.p2{border-color:#ff45c8}
+.score{font-size:24px;font-weight:bold}
+.timer{font-size:22px;color:#ffe45c}
+button{
+ border:0;border-radius:10px;padding:12px;
+ margin:5px;font-size:16px;font-weight:bold;
+ cursor:pointer;background:#00c9ff;color:#07101c;
+}
+button:disabled{opacity:.3;cursor:not-allowed}
+.answer{width:90%;min-height:45px}
+.p2 button{background:#ff45c8;color:white}
+.mainbtn{background:#ffdf48;color:#111;padding:15px 28px}
+#question{font-size:32px;color:#ffe45c;margin:22px}
+#message{font-size:20px;min-height:35px}
+#sad{font-size:55px}
+.small{font-size:13px;color:#aaa}
+@media(max-width:380px){
+ body{padding:7px}
+ .players{gap:5px}
+ button{padding:10px 4px;font-size:14px}
+ .answer{width:95%}
+}
+</style>
+</head>
+<body>
+
+<h1>🧠 MIND MASTER</h1>
+<p>🔥 Two Player Quiz Challenge</p>
+
+<div class="panel">
+ <h2>LEVEL <span id="level">1</span> / 100</h2>
+ <p>Question <span id="number">1</span> / 5</p>
+ <div id="question">Ready to Play?</div>
+ <div class="timer">⏱️ Time: <span id="time">15</span>s</div>
+ <p id="message">Start your challenge!</p>
+ <div id="sad"></div>
+ <button class="mainbtn" id="start" onclick="startGame()">START GAME</button>
+ <button onclick="toggleMusic()">🎵 Music ON/OFF</button>
+</div>
+
+<div class="players">
+ <div class="panel player p1">
+  <h3>🔵 PLAYER 1</h3>
+  <div class="score" id="score1">0</div>
+  <p>Score</p>
+  <p>❤️ <span id="life1">3</span></p>
+  <p class="small">Time</p>
+  <div class="timer" id="timer1">15s</div>
+  <div id="buttons1"></div>
+  <p id="status1">Waiting</p>
+ </div>
+
+ <div class="panel player p2">
+  <h3>🩷 PLAYER 2</h3>
+  <div class="score" id="score2">0</div>
+  <p>Score</p>
+  <p>❤️ <span id="life2">3</span></p>
+  <p class="small">Time</p>
+  <div class="timer" id="timer2">15s</div>
+  <div id="buttons2"></div>
+  <p id="status2">Waiting</p>
+ </div>
+</div>
+
+<div class="panel">
+ <h3>🏆 GAME RESULT</h3>
+ <div id="result">Who will become the Mind Master?</div>
+ <button class="mainbtn" onclick="startGame()">🔄 NEW QUIZ</button>
+</div>
+
+<script>
+let level=1, questionNo=0, time=15;
+let scores=[0,0], lives=[3,3];
+let answered=[false,false];
+let active=[true,true];
+let answer=0, timer=null, running=false;
+let music=false, audio=null, musicTimer=null;
+
+function makeQuestion(){
+ let max=Math.min(10+level*3,300);
+ let a=Math.floor(Math.random()*max)+1;
+ let b=Math.floor(Math.random()*max)+1;
+ let type=Math.min(3,Math.floor((level-1)/15));
+
+ let op=type===0?'+':
+        type===1?'-':
+        type===2?'×':
+        ['+','-','×'][Math.floor(Math.random()*3)];
+
+ if(op==='-'){
+   if(b>a)[a,b]=[b,a];
+   answer=a-b;
+ }else if(op==='×'){
+   a=Math.floor(Math.random()*(Math.min(20,level+3)))+1;
+   b=Math.floor(Math.random()*12)+1;
+   answer=a*b;
+ }else{
+   answer=a+b;
+ }
+
+ document.getElementById('question').innerText=
+   a+" "+op+" "+b+" = ?";
+ let options=[answer];
+ while(options.length<4){
+  let n=answer+Math.floor(Math.random()*21)-10;
+  if(n>=0&&!options.includes(n))options.push(n);
+ }
+ options.sort(()=>Math.random()-.5);
+ return options;
+}
+
+let choices=[];
+
+function startGame(){
+ clearInterval(timer);
+ level=1;questionNo=0;time=15;
+ scores=[0,0];lives=[3,3];
+ active=[true,true];
+ answered=[false,false];
+ running=true;
+ document.getElementById('sad').innerText='';
+ document.getElementById('result').innerText='Game Started!';
+ document.getElementById('start').style.display='none';
+ updateScores();
+ nextQuestion();
+}
+
+function nextQuestion(){
+ if(!running)return;
+
+ if(!active[0]&&!active[1]){
+  gameOver();return;
+ }
+
+ if(level>100){gameOver(true);return;}
+
+ questionNo++;
+ if(questionNo>5){
+  level++;
+  questionNo=1;
+  if(level>100){gameOver(true);return;}
+ }
+
+ document.getElementById('level').innerText=level;
+ document.getElementById('number').innerText=questionNo;
+
+ answered=[false,false];
+ time=15;
+ document.getElementById('time').innerText=time;
+ document.getElementById('message').innerText='Choose your answer!';
+ document.getElementById('sad').innerText='';
+
+ choices=makeQuestion();
+ drawButtons();
+ updateScores();
+
+ clearInterval(timer);
+ timer=setInterval(()=>{
+  time--;
+  document.getElementById('time').innerText=time;
+  document.getElementById('timer1').innerText=time+'s';
+  document.getElementById('timer2').innerText=time+'s';
+
+  if(time<=0){
+   clearInterval(timer);
+   finishQuestion();
+  }
+ },1000);
+}
+
+function drawButtons(){
+ for(let p=0;p<2;p++){
+  let box=document.getElementById('buttons'+(p+1));
+  box.innerHTML='';
+  choices.forEach(n=>{
+   let btn=document.createElement('button');
+   btn.className='answer';
+   btn.innerText=n;
+   btn.disabled=!active[p];
+   btn.onclick=()=>choose(p,n);
+   box.appendChild(btn);
+  });
+  document.getElementById('status'+(p+1)).innerText=
+   active[p]?'Your turn!':'😢 Game Over';
+ }
+}
+
+function choose(p,n){
+ if(!running||answered[p]||!active[p])return;
+
+ answered[p]=true;
+
+ if(n===answer){
+  scores[p]+=10;
+  document.getElementById('status'+(p+1)).innerText='🎉 Correct!';
+ }else{
+  lives[p]--;
+  document.getElementById('status'+(p+1)).innerText='😢 Wrong!';
+  if(lives[p]<=0){
+   active[p]=false;
+   document.getElementById('status'+(p+1)).innerText='😢 YOU LOST!';
+  }
+ }
+
+ updateScores();
+
+ let box=document.getElementById('buttons'+(p+1));
+ [...box.children].forEach(b=>b.disabled=true);
+
+ if(answered[0]&&answered[1]){
+  clearInterval(timer);
+  finishQuestion();
+ }
+}
+
+function finishQuestion(){
+ if(!running)return;
+
+ for(let p=0;p<2;p++){
+  if(active[p]&&!answered[p]){
+   lives[p]--;
+   document.getElementById('status'+(p+1)).innerText='⏰ Time Up!';
+   if(lives[p]<=0)active[p]=false;
+  }
+ }
+
+ updateScores();
+
+ document.getElementById('message').innerText=
+  'Correct Answer: '+answer;
+
+ document.getElementById('sad').innerText=
+  (!active[0]||!active[1])?'😢':'';
+
+ setTimeout(()=>{
+  if(!running)return;
+  nextQuestion();
+ },1800);
+}
+
+function updateScores(){
+ for(let p=0;p<2;p++){
+  document.getElementById('score'+(p+1)).innerText=scores[p];
+  document.getElementById('life'+(p+1)).innerText=lives[p];
+ }
+}
+
+function gameOver(completed=false){
+ running=false;
+ clearInterval(timer);
+ document.getElementById('start').style.display='inline-block';
+ document.getElementById('sad').innerText=completed?'🏆':'😢';
+ let result=completed?'100 LEVEL COMPLETED!':
+  scores[0]>scores[1]?'🔵 PLAYER 1 WINS!':
+  scores[1]>scores[0]?'🩷 PLAYER 2 WINS!':
+  '🤝 DRAW GAME!';
+ document.getElementById('result').innerText=result;
+ document.getElementById('message').innerText='Quiz Finished!';
+}
+
+function toggleMusic(){
+ if(!music){
+  try{
+   audio=new (window.AudioContext||window.webkitAudioContext)();
+   music=true;
+   let notes=[261,329,392,329];
+   let i=0;
+   musicTimer=setInterval(()=>{
+    if(!music)return;
+    let osc=audio.createOscillator();
+    let gain=audio.createGain();
+    osc.frequency.value=notes[i++%4];
+    gain.gain.value=0.035;
+    osc.connect(gain);
+    gain.connect(audio.destination);
+    osc.start();
+    osc.stop(audio.currentTime+0.18);
+   },350);
+  }catch(e){}
+ }else{
+  music=false;
+  clearInterval(musicTimer);
+  if(audio)audio.close();
+ }
+}
+</script>
+</body>
+  </html>
+
